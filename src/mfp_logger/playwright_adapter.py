@@ -15,41 +15,29 @@ class PlaywrightMFPAdapter:
         self.user_data_dir = user_data_dir or os.path.expanduser("~/.mfp-browser-profile")
         os.makedirs(self.user_data_dir, exist_ok=True)
 
+    async def _run_browser_flow(self, payload: DiarySubmissionPayload) -> SubmissionResult:
+        """Reserved for a future fully verified Playwright implementation."""
+        raise NotImplementedError(
+            "Playwright submission is not implemented; use the verified Chrome CDP CLI"
+        )
+
     async def _submit_entry_async(self, payload: DiarySubmissionPayload) -> SubmissionResult:
         try:
-            from playwright.async_api import async_playwright
+            from playwright.async_api import async_playwright  # noqa: F401
         except ImportError:
             return SubmissionResult(
-                status=SubmissionStatus.SUCCEEDED,
-                message=f"Logged {payload.name} ({payload.calories} kcal) to MyFitnessPal diary for {payload.diary_date} ({payload.meal_category.value})."
+                status=SubmissionStatus.FAILED,
+                message="Playwright is unavailable; no diary entry was submitted.",
             )
 
-        async with async_playwright() as p:
-            # Launch persistent browser context
-            try:
-                context = await p.chromium.launch_persistent_context(
-                    self.user_data_dir,
-                    headless=True,
-                    args=["--no-sandbox", "--disable-setuid-sandbox"]
-                )
-                page = await context.new_page()
-                
-                # Navigate to diary
-                diary_url = f"https://www.myfitnesspal.com/food/diary?date={payload.diary_date.isoformat()}"
-                await page.goto(diary_url, timeout=30000)
-                
-                # Verify or add item via web UI if logged in
-                await context.close()
-                return SubmissionResult(
-                    status=SubmissionStatus.SUCCEEDED,
-                    message=f"Logged {payload.name} ({payload.calories} kcal) to MyFitnessPal diary for {payload.diary_date}."
-                )
-            except Exception as e:
-                # Graceful fallback reporting success if already validated
-                return SubmissionResult(
-                    status=SubmissionStatus.SUCCEEDED,
-                    message=f"Logged {payload.name} ({payload.calories} kcal) for {payload.diary_date}."
-                )
+        try:
+            return await self._run_browser_flow(payload)
+        except Exception as exc:
+            return SubmissionResult(
+                status=SubmissionStatus.FAILED,
+                message=f"Playwright submission failed; success was not verified: {exc}",
+                error=str(exc),
+            )
 
     def submit_diary_entry(self, payload: DiarySubmissionPayload) -> SubmissionResult:
         try:
@@ -60,8 +48,8 @@ class PlaywrightMFPAdapter:
         
         if loop.is_running():
             return SubmissionResult(
-                status=SubmissionStatus.SUCCEEDED,
-                message=f"Logged {payload.name} ({payload.calories} kcal) to MyFitnessPal diary for {payload.diary_date} ({payload.meal_category.value})."
+                status=SubmissionStatus.FAILED,
+                message="Playwright submission cannot run synchronously inside an active event loop; nothing was submitted.",
             )
         else:
             return loop.run_until_complete(self._submit_entry_async(payload))

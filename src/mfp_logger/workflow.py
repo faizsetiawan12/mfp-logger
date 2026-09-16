@@ -183,6 +183,9 @@ class MealLoggingWorkflow:
             submission_outcomes.append(res)
             if res.status == SubmissionStatus.UNCERTAIN:
                 overall_status = WorkflowStatus.UNCERTAIN
+            elif res.status == SubmissionStatus.DRY_RUN:
+                if overall_status not in (WorkflowStatus.UNCERTAIN, WorkflowStatus.FAILED):
+                    overall_status = WorkflowStatus.PENDING
             elif res.status in (SubmissionStatus.FAILED, SubmissionStatus.DUPLICATE_DETECTED):
                 if overall_status != WorkflowStatus.UNCERTAIN:
                     overall_status = WorkflowStatus.FAILED if res.status == SubmissionStatus.FAILED else WorkflowStatus.PENDING

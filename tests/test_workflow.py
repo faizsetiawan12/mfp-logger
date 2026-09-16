@@ -58,7 +58,7 @@ def test_confirmation_invalidation_on_correction_and_expiration():
     fresh_input = MealInput(text="2 eggs", timestamp=datetime.now(timezone.utc))
     fresh_res = workflow.process_input(fresh_input)
     confirm_ok = workflow.confirm(fresh_res.meal_id)
-    assert confirm_ok.status == WorkflowStatus.SUCCEEDED
+    assert confirm_ok.status == WorkflowStatus.PENDING
 
     correction_res = workflow.correct(fresh_res.meal_id, {"quantity": 3})
     assert correction_res.status == WorkflowStatus.AWAITING_CONFIRMATION
@@ -77,7 +77,14 @@ def test_clarification_resolution_via_correction():
     
     # Can now confirm
     confirm_res = workflow.confirm(res.meal_id)
-    assert confirm_res.status in (WorkflowStatus.SUCCEEDED, WorkflowStatus.CONFIRMED)
+    assert confirm_res.status == WorkflowStatus.PENDING
+
+def test_default_dry_run_workflow_never_reports_success():
+    workflow = MealLoggingWorkflow()
+    res = workflow.process_input(MealInput(text="2 eggs", timestamp=datetime.now(timezone.utc)))
+    confirm_res = workflow.confirm(res.meal_id)
+    assert confirm_res.status == WorkflowStatus.PENDING
+
 
 def test_cancellation_of_prepared_meal():
     workflow = MealLoggingWorkflow()
